@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>El Ágora — Entorno de Código</title>
+  <style>
+    /* ==========================================================================
+       1. VARIABLES DE COLOR Y ESTILO GENERAL (Inspirado en Sublime Text)
+       ========================================================================== */
+    :root {
+      --bg-app: #1b1d23;
+      --bg-header: #14161b;
+      --bg-toolbar: #23262e;
+      --bg-editor: #272822;
+      --bg-gutter: #20211c;
+      --bg-card: #22252d;
+      --border-color: #343844;
+      --text-main: #f8f8f2;
+      --text-muted: #9aa0b2;
+      --accent-gold: #e6b85c;      /* Identidad El Ágora */
+      --accent-blue: #66d9ef;      /* Detalle técnico */
+      --accent-green: #a6e22e;     /* Confirmación / Guardar */
+      --accent-pink: #f92672;      /* Alerta / Borrar */
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-code: "Fira Code", "Cascadia Code", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      overflow: hidden; /* Evita doble scroll; cada vista maneja el suyo */
+    }
+
+    /* Contenedor principal de toda la pantalla */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh; /* Respeta la barra de navegación en celulares */
+    }
+
+    /* ==========================================================================
+       2. CABECERA SUPERIOR: LOGO "EL ÁGORA" + GITHUB / FIREBASE + GUARDAR
+       ========================================================================== */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      user-select: none;
+    }
+
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .brand-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .brand-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--accent-gold);
+    }
+
+    .brand-subtitle {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Botones externos (GitHub y Firebase) + Botón Guardar */
+    .btn-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background-color: var(--bg-toolbar);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-top:hover, .btn-top:active {
+      background-color: #2e323d;
+      border-color: var(--accent-blue);
+    }
+
+    .btn-save {
+      background-color: rgba(166, 226, 46, 0.14);
+      border-color: rgba(166, 226, 46, 0.45);
+      color: var(--accent-green);
+    }
+
+    .btn-save:hover, .btn-save:active {
+      background-color: rgba(166, 226, 46, 0.25);
+      border-color: var(--accent-green);
+    }
+
+    /* ==========================================================================
+       3. PESTAÑAS DE NAVEGACIÓN + BARRA DE ESTADO DE GUARDADO
+       ========================================================================== */
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--bg-toolbar);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0 8px;
+      flex-shrink: 0;
+      gap: 8px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 2px;
+    }
+
+    .tab-btn {
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      color: var(--accent-gold);
+      border-bottom-color: var(--accent-gold);
+    }
+
+    .save-status {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding-right: 4px;
+    }
+
+    .save-status.saved {
+      color: var(--accent-green);
+    }
+
+    /* ==========================================================================
+       4. ÁREA DE CONTENIDO PRINCIPAL Y VISTAS
+       ========================================================================== */
+    .workspace {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .view-panel.active {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       5. VISTA 1: EDITOR ESTILO SUBLIME TEXT + BARRA DE ACCIONES RÁPIDAS
+       ========================================================================== */
+    .quick-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background-color: #1f2229;
+      border-bottom: 1px solid var(--border-color);
+      overflow-x: auto; /* Permite deslizar con el dedo en celulares */
+      flex-shrink: 0;
+      scrollbar-width: thin;
+    }
+
+    .tool-btn {
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background-color: var(--bg-toolbar);
+      border: 1px solid var(--border-color);
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .tool-btn:active {
+      background-color: var(--accent-gold);
+      color: #14161b;
+    }
+
+    .tool-btn.danger:active {
+      background-color: var(--accent-pink);
+      color: #fff;
+    }
+
+    /* Contenedor dividido: columna de números + área de código */
+    .editor-container {
+      display: flex;
+      flex: 1;
+      position: relative;
+      background-color: var(--bg-editor);
+      overflow: hidden;
+    }
+
+    .line-numbers {
+      width: 44px;
+      padding: 12px 6px 12px 4px;
+      background-color: var(--bg-gutter);
+      color: #75715e;
+      font-family: var(--font-code);
+      font-size: 13.5px;
+      line-height: 1.5;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      border-right: 1px solid #32332c;
+      flex-shrink: 0;
+    }
+
+    .code-textarea {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      padding: 12px;
+      background-color: var(--bg-editor);
+      color: var(--text-main);
+      font-family: var(--font-code);
+      font-size: 13.5px;
+      line-height: 1.5;
+      border: none;
+      outline: none;
+      resize: none;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 2;
+      -moz-tab-size: 2;
+    }
+
+    /* ==========================================================================
+       6. VISTA 2: VISTA PREVIA EN VIVO (IFRAME)
+       ========================================================================== */
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background-color: #1f2229;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .preview-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background-color: #ffffff; /* Fondo blanco estándar para webs */
+    }
+
+    /* ==========================================================================
+       7. VISTA 3: ASISTENTE EXTERNO GEMINI + APOYO DE VOZ
+       ========================================================================== */
+    .gemini-panel {
+      flex: 1;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent-blue);
+    }
+
+    .card-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .voice-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-mic {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background-color: #2c313d;
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .btn-mic.recording {
+      background-color: rgba(249, 38, 114, 0.2);
+      border-color: var(--accent-pink);
+      color: var(--accent-pink);
+    }
+
+    .voice-notice {
+      font-size: 0.76rem;
+      color: var(--accent-gold);
+      line-height: 1.35;
+    }
+
+    .prompt-textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 10px;
+      background-color: var(--bg-editor);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-family: var(--font-ui);
+      font-size: 0.88rem;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+    }
+
+    .prompt-textarea:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent-gold);
+    }
+
+    .gemini-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      min-width: 150px;
+      padding: 10px 14px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: center;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-copy-prompt {
+      background-color: var(--bg-toolbar);
+      color: var(--text-main);
+      border-color: var(--border-color);
+    }
+
+    .btn-open-gemini {
+      background-color: var(--accent-gold);
+      color: #14161b;
+    }
+
+    /* Notificación flotante breve (Toast) */
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background-color: #14161b;
+      color: var(--text-main);
+      border: 1px solid var(--accent-gold);
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Ajustes compactos para pantallas muy angostas */
+    @media (max-width: 480px) {
+      .brand-subtitle {
+        display: none;
+      }
+      .btn-top span.hide-xs {
+        display: none;
+      }
+      .tab-btn {
+        padding: 9px 9px;
+        font-size: 0.78rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- ======================================================================
+         CABECERA: LOGO EL ÁGORA + ACCESOS GITHUB Y FIREBASE + GUARDAR MANUAL
+         ====================================================================== -->
+    <header class="topbar">
+      <div class="brand">
+        <!-- Logo SVG propio de El Ágora (columnas clásicas + corchetes de código) -->
+        <svg class="brand-logo" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="2" y="2" width="36" height="36" rx="8" fill="#23262E" stroke="#E6B85C" stroke-width="2"/>
+          <!-- Frontón superior -->
+          <path d="M9 14L20 8L31 14H9Z" fill="#E6B85C"/>
+          <!-- Columnas -->
+          <rect x="11" y="16" width="3" height="12" rx="1" fill="#F8F8F2"/>
+          <rect x="18.5" y="16" width="3" height="12" rx="1" fill="#66D9EF"/>
+          <rect x="26" y="16" width="3" height="12" rx="1" fill="#F8F8F2"/>
+          <!-- Base del ágora -->
+          <rect x="8" y="30" width="24" height="2.5" rx="1" fill="#E6B85C"/>
+        </svg>
+        <div class="brand-info">
+          <span class="brand-title">El Ágora</span>
+          <span class="brand-subtitle">Taller de Código Web</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <!-- Acceso directo a GitHub (preparado para conectar repositorios más adelante) -->
+        <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="btn-top" title="Abrir GitHub en nueva pestaña">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span class="hide-xs">GitHub</span>
+        </a>
+
+        <!-- Acceso directo a Consola de Firebase -->
+        <a href="https://console.firebase.google.com" target="_blank" rel="noopener noreferrer" class="btn-top" title="Abrir Consola de Firebase">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="#FFCA28"><path d="M3.89 15.672L6.255.461A.542.542 0 017.27.288l2.543 4.771zm16.794 3.692l-2.25-14a.54.54 0 00-.919-.295L3.316 19.365l7.856 4.427a1.621 1.621 0 001.588 0zM14.3 7.147l-1.82-3.482a.542.542 0 00-.96 0L3.53 17.984z"/></svg>
+          <span class="hide-xs">Firebase</span>
+        </a>
+
+        <!-- Botón manual de Guardar inmediato -->
+        <button type="button" id="btnManualSave" class="btn-top btn-save" title="Guardar código ahora">
+          💾 Guardar
+        </button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         BARRA DE PESTAÑAS + ESTADO DE AUTOGUARDADO
+         ====================================================================== -->
+    <nav class="nav-bar">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-target="view-editor">📝 Código</button>
+        <button type="button" class="tab-btn" data-target="view-preview">▶️ Probar</button>
+        <button type="button" class="tab-btn" data-target="view-gemini">✨ Gemini</button>
+      </div>
+      <div id="saveStatus" class="save-status">Listo para editar</div>
+    </nav>
+
+    <!-- ======================================================================
+         ÁREA DE TRABAJO (3 VISTAS CAMBIABLES)
+         ====================================================================== -->
+    <main class="workspace">
+
+      <!-- VISTA 1: EDITOR DE CÓDIGO -->
+      <section id="view-editor" class="view-panel active">
+        <!-- Barra de acciones rápidas ideal para celular -->
+        <div class="quick-toolbar" aria-label="Herramientas rápidas del editor">
+          <button type="button" class="tool-btn" id="actCopy">📋 Copiar</button>
+          <button type="button" class="tool-btn" id="actPaste">📥 Pegar</button>
+          <button type="button" class="tool-btn" id="actDuplicate">📄 Duplicar línea</button>
+          <button type="button" class="tool-btn danger" id="actDeleteLine">🗑️ Borrar línea</button>
+          <button type="button" class="tool-btn" id="actTab">⇥ Tabular</button>
+          <button type="button" class="tool-btn" id="actUndo">↩️ Deshacer</button>
+        </div>
+
+        <!-- Editor con números de línea sincronizados -->
+        <div class="editor-container">
+          <div id="lineNumbers" class="line-numbers" aria-hidden="true">1</div>
+          <textarea
+            id="codeEditor"
+            class="code-textarea"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+            placeholder="Escribí o pegá tu código HTML, CSS o JavaScript acá..."
+          ></textarea>
+        </div>
+      </section>
+
+      <!-- VISTA 2: VISTA PREVIA EN TIEMPO REAL ("PROBAR") -->
+      <section id="view-preview" class="view-panel">
+        <div class="preview-bar">
+          <span>Vista previa en vivo del código actual</span>
+          <button type="button" id="btnRefreshPreview" class="tool-btn">🔄 Recargar vista</button>
+        </div>
+        <iframe id="previewFrame" class="preview-frame" title="Vista previa del código"></iframe>
+      </section>
+
+      <!-- VISTA 3: ACCESO EXTERNO A GEMINI + APOYO DE VOZ -->
+      <section id="view-gemini" class="view-panel">
+        <div class="gemini-panel">
+          <div class="card">
+            <div class="card-title">Preparar consulta para Gemini</div>
+            <p class="card-desc">
+              Armá tu pedido acá, dictalo por voz si querés, sumá el código del editor con un toque y abrí Gemini en otra pestaña para pegarlo directo.
+            </p>
+
+            <!-- Botón de micrófono + aviso de compatibilidad -->
+            <div class="voice-row">
+              <button type="button" id="btnVoice" class="btn-mic">🎤 Dictar por voz</button>
+              <span id="voiceNotice" class="voice-notice"></span>
+            </div>
+
+            <!-- Caja de texto para armar la pregunta -->
+            <textarea
+              id="geminiPrompt"
+              class="prompt-textarea"
+              placeholder="Ej: Revisá este código HTML y decime cómo puedo mejorar el diseño responsivo para celulares..."
+            ></textarea>
+
+            <!-- Opción para adjuntar o no el código actual -->
+            <label class="checkbox-row">
+              <input type="checkbox" id="includeCodeCheck" checked />
+              <span>Incluir automáticamente el código actual del editor debajo de mi consulta</span>
+            </label>
+
+            <!-- Botones de acción: Copiar consulta y Abrir Gemini -->
+            <div class="gemini-actions">
+              <button type="button" id="btnCopyGemini" class="btn-primary btn-copy-prompt">
+                📋 Copiar consulta
+              </button>
+              <a
+                href="https://gemini.google.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                id="btnOpenGemini"
+                class="btn-primary btn-open-gemini"
+              >
+                🚀 Abrir Gemini
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Aviso flotante rápido -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ==========================================================================
+       LÓGICA DE "EL ÁGORA" (JavaScript puro, sin dependencias externas)
+       ========================================================================== */
+
+    // Clave donde se guarda el proyecto en el navegador
+    const STORAGE_KEY = "el_agora_codigo_actual_v1";
+
+    // Plantilla inicial de bienvenida si es la primera vez que se abre
+    const DEFAULT_TEMPLATE = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Proyecto en El Ágora</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #14161b;
+      color: #f8f8f2;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      text-align: center;
+    }
+    .caja {
+      background: #23262e;
+      border: 1px solid #e6b85c;
+      padding: 24px;
+      border-radius: 12px;
+      max-width: 360px;
+    }
+    h1 { color: #e6b85c; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="caja">
+    <h1>¡Bienvenido a El Ágora!</h1>
+    <p>Editá este código y tocá <strong>Probar</strong> para verlo en vivo.</p>
+  </div>
+</body>
+</html>`;
+
+    // Referencias principales del DOM
+    const codeEditor = document.getElementById("codeEditor");
+    const lineNumbers = document.getElementById("lineNumbers");
+    const saveStatus = document.getElementById("saveStatus");
+    const btnManualSave = document.getElementById("btnManualSave");
+    const previewFrame = document.getElementById("previewFrame");
+    const toastEl = document.getElementById("toast");
+
+    // Historial propio para que el botón "Deshacer" funcione siempre, incluso tras acciones rápidas
+    const undoStack = [];
+    const MAX_UNDO = 60;
+    let autosaveTimer = null;
+
+    /* --------------------------------------------------------------------------
+       1. UTILIDADES GENERALES (Toast y formato de hora)
+       -------------------------------------------------------------------------- */
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastEl._hideTimeout);
+      toastEl._hideTimeout = setTimeout(() => {
+        toastEl.classList.remove("show");
+      }, 2200);
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      return now.toLocaleTimeString("es-AR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    /* --------------------------------------------------------------------------
+       2. NUMERACIÓN DE LÍNEAS SINCRONIZADA
+       -------------------------------------------------------------------------- */
+    function updateLineNumbers() {
+      const linesCount = codeEditor.value.split("\n").length;
+      let html = "";
+      for (let i = 1; i <= linesCount; i++) {
+        html += i + "<br>";
+      }
+      lineNumbers.innerHTML = html;
+    }
+
+    // Sincronizar el desplazamiento vertical entre el código y los números
+    codeEditor.addEventListener("scroll", () => {
+      lineNumbers.scrollTop = codeEditor.scrollTop;
+    });
+
+    /* --------------------------------------------------------------------------
+       3. HISTORIAL DE DESHACER (UNDO) Y ACCIONES RÁPIDAS DEL EDITOR
+       -------------------------------------------------------------------------- */
+    function recordHistory() {
+      const currentVal = codeEditor.value;
+      if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== currentVal) {
+        undoStack.push(currentVal);
+        if (undoStack.length > MAX_UNDO) undoStack.shift();
+      }
+    }
+
+    function triggerEditorChange() {
+      updateLineNumbers();
+      scheduleAutosave();
+    }
+
+    // Soporte de tecla Tab física en computadora
+    codeEditor.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        insertTab();
+      }
+    });
+
+    // Acción: Copiar selección o todo el código
+    document.getElementById("actCopy").addEventListener("click", async () => {
+      const start = codeEditor.selectionStart;
+      const end = codeEditor.selectionEnd;
+      const textToCopy = start !== end
+        ? codeEditor.value.substring(start, end)
+        : codeEditor.value;
+
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+        showToast(start !== end ? "Selección copiada" : "Todo el código copiado");
+      } catch {
+        codeEditor.select();
+        document.execCommand("copy");
+        showToast("Código copiado al portapapeles");
+      }
+    });
+
+    // Acción: Pegar desde el portapapeles en la posición del cursor
+    document.getElementById("actPaste").addEventListener("click", async () => {
+      try {
+        const clipText = await navigator.clipboard.readText();
+        if (!clipText) {
+          showToast("El portapapeles está vacío");
+          return;
+        }
+        recordHistory();
+        const start = codeEditor.selectionStart;
+        const end = codeEditor.selectionEnd;
+        const val = codeEditor.value;
+        codeEditor.value = val.substring(0, start) + clipText + val.substring(end);
+        codeEditor.selectionStart = codeEditor.selectionEnd = start + clipText.length;
+        codeEditor.focus();
+        triggerEditorChange();
+        showToast("Pegado correctamente");
+      } catch {
+        showToast("Usá el menú Pegar de tu teclado");
+        codeEditor.focus();
+      }
+    });
+
+    // Acción: Duplicar la línea donde está el cursor
+    document.getElementById("actDuplicate").addEventListener("click", () => {
+      recordHistory();
+      const val = codeEditor.value;
+      const pos = codeEditor.selectionStart;
+      const lineStart = val.lastIndexOf("\n", pos - 1) + 1;
+      let lineEnd = val.indexOf("\n", pos);
+      if (lineEnd === -1) lineEnd = val.length;
+
+      const currentLine = val.substring(lineStart, lineEnd);
+      const updated = val.substring(0, lineEnd) + "\n" + currentLine + val.substring(lineEnd);
+
+      codeEditor.value = updated;
+      const newCursor = lineEnd + 1 + (pos - lineStart);
+      codeEditor.selectionStart = codeEditor.selectionEnd = newCursor;
+      codeEditor.focus();
+      triggerEditorChange();
+      showToast("Línea duplicada");
+    });
+
+    // Acción: Borrar la línea actual
+    document.getElementById("actDeleteLine").addEventListener("click", () => {
+      recordHistory();
+      const val = codeEditor.value;
+      const pos = codeEditor.selectionStart;
+      const lineStart = val.lastIndexOf("\n", pos - 1) + 1;
+      let lineEnd = val.indexOf("\n", pos);
+
+      let updated = "";
+      if (lineEnd !== -1) {
+        // Borra la línea incluyendo su salto de línea final
+        updated = val.substring(0, lineStart) + val.substring(lineEnd + 1);
+      } else {
+        // Es la última línea del archivo
+        const prevBreak = lineStart > 0 ? lineStart - 1 : 0;
+        updated = val.substring(0, prevBreak);
+      }
+
+      codeEditor.value = updated;
+      codeEditor.selectionStart = codeEditor.selectionEnd = Math.min(lineStart, updated.length);
+      codeEditor.focus();
+      triggerEditorChange();
+      showToast("Línea borrada");
+    });
+
+    // Acción: Tabular / indentar (agrega 2 espacios limpios)
+    function insertTab() {
+      recordHistory();
+      const start = codeEditor.selectionStart;
+      const end = codeEditor.selectionEnd;
+      const val = codeEditor.value;
+      const indent = "  ";
+
+      codeEditor.value = val.substring(0, start) + indent + val.substring(end);
+      codeEditor.selectionStart = codeEditor.selectionEnd = start + indent.length;
+      codeEditor.focus();
+      triggerEditorChange();
+    }
+
+    document.getElementById("actTab").addEventListener("click", insertTab);
+
+    // Acción: Deshacer último cambio
+    document.getElementById("actUndo").addEventListener("click", () => {
+      if (undoStack.length > 0) {
+        const previous = undoStack.pop();
+        codeEditor.value = previous;
+        codeEditor.focus();
+        triggerEditorChange();
+        showToast("Cambio deshecho");
+      } else {
+        document.execCommand("undo");
+        updateLineNumbers();
+      }
+    });
+
+    /* --------------------------------------------------------------------------
+       4. AUTOGUARDADO (CON RETRASO) Y GUARDADO MANUAL EN LOCALSTORAGE
+       -------------------------------------------------------------------------- */
+    function saveCode(isManual = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, codeEditor.value);
+        const hora = getCurrentTimeStr();
+        saveStatus.textContent = isManual
+          ? `Guardado manual: ${hora}`
+          : `Autoguardado: ${hora}`;
+        saveStatus.classList.add("saved");
+
+        if (isManual) {
+          showToast(`✅ Guardado a las ${hora}`);
+        }
+      } catch (err) {
+        saveStatus.textContent = "Error al guardar en memoria";
+        saveStatus.classList.remove("saved");
+      }
+    }
+
+    function scheduleAutosave() {
+      saveStatus.textContent = "Escribiendo...";
+      saveStatus.classList.remove("saved");
+      clearTimeout(autosaveTimer);
+      // Espera 800ms después de dejar de tipear para no trabar el celular
+      autosaveTimer = setTimeout(() => {
+        saveCode(false);
+      }, 800);
+    }
+
+    // Guardar estado antes de escribir para permitir Deshacer
+    let lastSnapshotTime = 0;
+    codeEditor.addEventListener("input", () => {
+      const now = Date.now();
+      if (now - lastSnapshotTime > 1200) {
+        recordHistory();
+        lastSnapshotTime = now;
+      }
+      triggerEditorChange();
+    });
+
+    // Botón manual de Guardar
+    btnManualSave.addEventListener("click", () => {
+      clearTimeout(autosaveTimer);
+      saveCode(true);
+    });
+
+    /* --------------------------------------------------------------------------
+       5. NAVEGACIÓN ENTRE PESTAÑAS Y VISTA PREVIA EN VIVO ("PROBAR")
+       -------------------------------------------------------------------------- */
+    const tabButtons = document.querySelectorAll(".tab-btn");
+    const viewPanels = document.querySelectorAll(".view-panel");
+
+    function renderPreview() {
+      // srcdoc carga el código HTML completo de forma segura y directa
+      previewFrame.srcdoc = codeEditor.value;
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-target");
+
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        viewPanels.forEach((p) => p.classList.remove("active"));
+
+        btn.classList.add("active");
+        document.getElementById(targetId).classList.add("active");
+
+        // Si entra a la pestaña "Probar", actualiza la vista previa automáticamente
+        if (targetId === "view-preview") {
+          renderPreview();
+        }
+      });
+    });
+
+    document.getElementById("btnRefreshPreview").addEventListener("click", () => {
+      renderPreview();
+      showToast("Vista previa actualizada");
+    });
+
+    /* --------------------------------------------------------------------------
+       6. PANEL EXTERNO PARA GEMINI + RECONOCIMIENTO DE VOZ DEL NAVEGADOR
+       -------------------------------------------------------------------------- */
+    const btnVoice = document.getElementById("btnVoice");
+    const voiceNotice = document.getElementById("voiceNotice");
+    const geminiPrompt = document.getElementById("geminiPrompt");
+    const includeCodeCheck = document.getElementById("includeCodeCheck");
+
+    // Verificar si el navegador soporta Web Speech API
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isRecording = false;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = "es-AR";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      voiceNotice.textContent = "Voz lista (también podés usar el micrófono de tu teclado).";
+
+      recognition.onstart = () => {
+        isRecording = true;
+        btnVoice.classList.add("recording");
+        btnVoice.textContent = "⏹️ Escuchando... (tocar para frenar)";
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        const spacer = geminiPrompt.value.trim().length > 0 ? " " : "";
+        geminiPrompt.value += spacer + transcript;
+        showToast("Texto dictado agregado");
+      };
+
+      recognition.onerror = () => {
+        voiceNotice.textContent = "No se pudo captar audio. Probá de nuevo o usá el micrófono del teclado.";
+      };
+
+      recognition.onend = () => {
+        isRecording = false;
+        btnVoice.classList.remove("recording");
+        btnVoice.textContent = "🎤 Dictar por voz";
+      };
+
+      btnVoice.addEventListener("click", () => {
+        if (isRecording) {
+          recognition.stop();
+        } else {
+          try {
+            recognition.start();
+          } catch {
+            recognition.stop();
+          }
+        }
+      });
+    } else {
+      // Aviso claro cuando el navegador o WebView no soporta SpeechRecognition
+      btnVoice.disabled = true;
+      btnVoice.style.opacity = "0.55";
+      voiceNotice.textContent = "Tu navegador no soporta dictado directo acá. Usá el botón de micrófono de tu teclado móvil.";
+    }
+
+    // Armar el texto final combinando consulta + código (si está marcado)
+    function buildFullGeminiText() {
+      const userQuestion = geminiPrompt.value.trim();
+      const currentCode = codeEditor.value.trim();
+
+      if (!includeCodeCheck.checked) {
+        return userQuestion;
+      }
+
+      const header = userQuestion || "Revisá este código:";
+      return `${header}\n\n\`\`\`html\n${currentCode}\n\`\`\``;
+    }
+
+    // Botón: Copiar consulta completa
+    document.getElementById("btnCopyGemini").addEventListener("click", async () => {
+      const fullText = buildFullGeminiText();
+      if (!fullText) {
+        showToast("Escribí una consulta primero");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(fullText);
+        showToast("📋 Consulta lista para pegar en Gemini");
+      } catch {
+        showToast("No se pudo copiar automáticamente");
+      }
+    });
+
+    // Al tocar "Abrir Gemini", también intenta copiar la consulta automáticamente para ahorrar pasos
+    document.getElementById("btnOpenGemini").addEventListener("click", async () => {
+      const fullText = buildFullGeminiText();
+      if (fullText && navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(fullText);
+          showToast("Consulta copiada. ¡Pegala en Gemini!");
+        } catch {
+          // Si el navegador bloquea el portapapeles al abrir enlace, sigue abriendo Gemini igual
+        }
+      }
+    });
+
+    /* --------------------------------------------------------------------------
+       7. INICIALIZACIÓN AL ABRIR EL ARCHIVO
+       -------------------------------------------------------------------------- */
+    function initApp() {
+      const savedCode = localStorage.getItem(STORAGE_KEY);
+      if (savedCode !== null) {
+        codeEditor.value = savedCode;
+        saveStatus.textContent = "Proyecto recuperado de memoria";
+      } else {
+        codeEditor.value = DEFAULT_TEMPLATE;
+        saveCode(false);
+      }
+      recordHistory();
+      updateLineNumbers();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
